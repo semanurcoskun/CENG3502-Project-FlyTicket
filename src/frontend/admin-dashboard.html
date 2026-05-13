@@ -1,0 +1,133 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FlyTicket Admin - Dashboard</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    table { width:100%; border-collapse:collapse; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid rgba(120, 164, 214, 0.16); font-size:13px; }
+    th { background:linear-gradient(180deg, rgba(232, 243, 255, 0.96), rgba(220, 236, 251, 0.92)); font-weight:bold; color:var(--primary-deep); }
+    tr:hover { background:rgba(232, 243, 255, 0.72); }
+    .actions { display:flex; gap:4px; flex-wrap:wrap; }
+    .btn.sm { padding:4px 8px; font-size:12px; }
+    .btn.danger { background:linear-gradient(180deg, #ff7f93 0%, #e95a73 100%); }
+    .btn.warn { background:linear-gradient(180deg, #ffd976 0%, #ffca52 100%); color:#5c4300; }
+    .modal { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(12, 33, 58, 0.42); backdrop-filter:blur(8px); z-index:1000; }
+    .modal.open { display:flex; align-items:center; justify-content:center; }
+    .modal-content { background:rgba(255,255,255,0.96); padding:20px; border-radius:24px; max-width:500px; width:90%; box-shadow:0 24px 60px rgba(24, 50, 74, 0.26); border:1px solid rgba(150, 190, 235, 0.28); }
+    .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .modal-close { background:none; border:none; font-size:20px; cursor:pointer; color:var(--muted); }
+    .modal-close:hover { color:var(--primary-deep); }
+    .modal-form { display:flex; flex-direction:column; gap:8px; }
+    .modal-form input, .modal-form select { padding:8px; border:1px solid rgba(120, 164, 214, 0.26); border-radius:10px; }
+    .header-actions { display:flex; gap:8px; align-items:center; }
+    .flight-row { cursor:pointer; background:rgba(250, 252, 255, 0.9); font-weight:500; }
+    .flight-row:hover { background:rgba(232, 243, 255, 0.92); }
+    .flight-row.expanded { background:rgba(232, 243, 255, 0.92); }
+    .ticket-row { background:rgba(255,255,255,0.9); }
+    .ticket-row td { padding:6px 8px; font-size:12px; }
+    .flight-expand-icon { display:inline-block; width:20px; text-align:center; color:var(--primary-deep); }
+    .flight-expand-icon.open::before { content:'▼'; }
+    .flight-expand-icon::before { content:'▶'; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Flight Management</h1>
+      <div class="header-actions">
+        <button id="addBtn" class="btn">+ New Flight</button>
+        <button id="logoutBtn" class="btn secondary">Logout</button>
+      </div>
+    </div>
+
+    <div id="messages"></div>
+
+    <div class="card">
+      <table id="flightTable">
+        <thead>
+          <tr>
+            <th style="width:30px;"></th>
+            <th>From</th>
+            <th>To</th>
+            <th>Departure</th>
+            <th>Arrival</th>
+            <th>Price (TRY)</th>
+            <th>Seats</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="flights"></tbody>
+      </table>
+      <div id="loadingMsg" style="padding:12px; text-align:center;">Loading flights...</div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Flight Modal -->
+  <div id="flightModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalTitle">New Flight</h3>
+        <button class="modal-close" onclick="closeFlightModal()">&times;</button>
+      </div>
+      <form id="flightForm" class="modal-form">
+        <input type="hidden" id="flight_id">
+        <select id="from_city_id" required><option value="">From City</option></select>
+        <select id="to_city_id" required><option value="">To City</option></select>
+        <input type="datetime-local" id="departure_time" required>
+        <input type="datetime-local" id="arrival_time" required>
+        <input type="number" id="price" placeholder="Price (TRY)" step="0.01" min="0" required>
+        <input type="number" id="seats_total" placeholder="Total Seats" min="1" required>
+        <div id="formError"></div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" type="submit">Save Flight</button>
+          <button class="btn secondary" type="button" onclick="closeFlightModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Flight Modal -->
+  <div id="deleteFlightModal" class="modal">
+    <div class="modal-content">
+      <h3>Delete Flight?</h3>
+      <p>This action cannot be undone.</p>
+      <div id="deleteFlightError"></div>
+      <div style="display:flex; gap:8px;">
+        <button id="confirmDeleteFlight" class="btn danger">Delete</button>
+        <button class="btn secondary" onclick="closeDeleteFlightModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Ticket Modal -->
+  <div id="deleteTicketModal" class="modal">
+    <div class="modal-content">
+      <h3>Delete Ticket?</h3>
+      <p id="deleteTicketMessage">This action cannot be undone.</p>
+      <div id="deleteTicketError"></div>
+      <div style="display:flex; gap:8px;">
+        <button id="confirmDeleteTicket" class="btn danger">Delete</button>
+        <button class="btn secondary" onclick="closeDeleteTicketModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete All Tickets Modal -->
+  <div id="deleteAllTicketsModal" class="modal">
+    <div class="modal-content">
+      <h3>Delete All Tickets for this Flight?</h3>
+      <p>This will remove all ticket purchases for this flight. This action cannot be undone.</p>
+      <div id="deleteAllTicketsError"></div>
+      <div style="display:flex; gap:8px;">
+        <button id="confirmDeleteAllTickets" class="btn danger">Delete All</button>
+        <button class="btn secondary" onclick="closeDeleteAllTicketsModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

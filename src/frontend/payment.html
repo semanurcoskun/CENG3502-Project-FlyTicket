@@ -1,0 +1,185 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FlyTicket - Payment</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .payment-card { max-width:450px; margin:0 auto; }
+    .card-input-group { display:flex; gap:8px; margin-bottom:8px; }
+    .card-input-group input { flex:1; padding:8px; border:1px solid rgba(120, 164, 214, 0.26); border-radius:10px; font-size:14px; }
+    .card-input-group input:focus { outline:none; border-color:rgba(75, 143, 232, 0.75); }
+    .booking-summary { padding:12px; border-radius:14px; margin-bottom:16px; font-size:13px; }
+    .booking-summary div { margin-bottom:6px; }
+    .booking-summary strong { color:var(--primary-deep); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <a href="/" class="btn secondary">← Home</a>
+      <h2>Payment</h2>
+      <div style="width:64px"></div>
+    </div>
+
+    <div class="card payment-card">
+      <h3>Complete Your Payment</h3>
+      
+      <div class="booking-summary" id="summary">
+        Loading booking details...
+      </div>
+
+      <form id="paymentForm">
+        <div class="card-input-group">
+          <input type="text" id="cardName" placeholder="Cardholder Name" required>
+        </div>
+
+        <div class="card-input-group">
+          <input type="text" id="cardNumber" placeholder="Card Number" inputmode="numeric" maxlength="19" autocomplete="off" required>
+        </div>
+
+        <div class="card-input-group">
+          <input type="text" id="cardExpiry" placeholder="MM/YY" inputmode="numeric" maxlength="5" autocomplete="off" required>
+          <input type="text" id="cardCVV" placeholder="CVV" inputmode="numeric" maxlength="4" autocomplete="off" required>
+        </div>
+
+        <div id="paymentError" style="margin-bottom:12px;"></div>
+
+        <div style="display:flex; gap:8px;">
+          <button class="btn" type="submit">Pay Now</button>
+          <button class="btn secondary" type="button" onclick="goBack()">Cancel</button>
+        </div>
+      </form>
+
+      <div id="paymentProcessing" style="display:none; text-align:center; padding:20px;">
+        <p>Processing payment...</p>
+        <div style="display:inline-block; width:40px; height:40px; border:4px solid rgba(120, 164, 214, 0.25); border-top-color:var(--primary); border-radius:50%; animation:spin 1s linear infinite;"></div>
+        <style>
+          @keyframes spin { to { transform:rotate(360deg); } }
+        </style>
+      </div>
+    </div>
+
+    <div style="margin-top:20px; text-align:center; font-size:12px; color:#999;">
+      💳 This is a simulated payment. Use any card details to test.
+    </div>
+  </div>
+
+  <script src="/frontend.js"></script>
+  <script>
+    function goBack() {
+      const booking = JSON.parse(sessionStorage.getItem('pendingBooking') || '{}');
+      if (booking.flight_id) {
+        window.location.href = `/flight.html?flight_id=${booking.flight_id}`;
+      } else {
+        window.location.href = '/';
+      }
+    }
+
+    function loadBookingSummary() {
+      const booking = JSON.parse(sessionStorage.getItem('pendingBooking') || '{}');
+      if (!booking.passenger_name) {
+        document.getElementById('summary').innerHTML = '<div class="error">Booking details not found. Please start over.</div>';
+        return;
+      }
+
+      document.getElementById('summary').innerHTML = `
+        <div><strong>Passenger:</strong> ${booking.passenger_name} ${booking.passenger_surname}</div>
+        <div><strong>Email:</strong> ${booking.passenger_email}</div>
+        <div><strong>Flight:</strong> ${booking.from_city_name} → ${booking.to_city_name}</div>
+        <div><strong>Departure:</strong> ${new Date(booking.departure_time).toLocaleString()}</div>
+        <div><strong>Seat:</strong> ${booking.seat_number ? 'Seat ' + booking.seat_number : 'Not assigned'}</div>
+        <div style="border-top:1px solid rgba(120, 164, 214, 0.18); margin-top:8px; padding-top:8px; font-weight:bold;">Price: ${booking.price} TRY</div>
+      `;
+    }
+
+    function formatCardNumber(value) {
+      return value.replace(/\s/g, '').replace(/(\d{4})/g, '$1 ').trim();
+    }
+
+    function formatExpiry(value) {
+      const cleaned = value.replace(/\D/g, '');
+      if (cleaned.length >= 2) {
+        return cleaned.slice(0, 2) + '/' + cleaned.slice(2, 4);
+      }
+      return cleaned;
+    }
+
+    document.getElementById('cardNumber').addEventListener('input', (e) => {
+      e.target.value = formatCardNumber(e.target.value);
+    });
+
+    document.getElementById('cardExpiry').addEventListener('input', (e) => {
+      e.target.value = formatExpiry(e.target.value);
+    });
+
+    document.getElementById('cardCVV').addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+    });
+
+    document.getElementById('paymentForm').addEventListener('submit', async (evt) => {
+      evt.preventDefault();
+
+      const cardName = document.getElementById('cardName').value.trim();
+      const cardNumber = document.getElementById('cardNumber').value.replace(/\s/g, '');
+      const cardExpiry = document.getElementById('cardExpiry').value;
+      const cardCVV = document.getElementById('cardCVV').value;
+      const errorDiv = document.getElementById('paymentError');
+      errorDiv.innerHTML = '';
+
+      // Validate card details
+      const errors = [];
+      if (!cardName) errors.push('Cardholder name is required.');
+      if (!/^\d{16}$/.test(cardNumber)) errors.push('Card number must be 16 digits.');
+      if (!/^\d{2}\/\d{2}$/.test(cardExpiry)) errors.push('Expiry must be MM/YY format.');
+      if (!/^\d{3,4}$/.test(cardCVV)) errors.push('CVV must be 3 or 4 digits.');
+
+      if (errors.length > 0) {
+        errorDiv.innerHTML = `<div class="error">${errors.join('<br>')}</div>`;
+        return;
+      }
+
+      // Show processing state
+      document.getElementById('paymentForm').style.display = 'none';
+      document.getElementById('paymentProcessing').style.display = 'block';
+
+      // Simulate payment processing delay
+      setTimeout(async () => {
+        try {
+          const booking = JSON.parse(sessionStorage.getItem('pendingBooking') || '{}');
+          
+          const payload = {
+            passenger_name: booking.passenger_name,
+            passenger_surname: booking.passenger_surname,
+            passenger_email: booking.passenger_email,
+            flight_id: booking.flight_id,
+            seat_number: booking.seat_number || null,
+          };
+
+          const resp = await fetch('/api/tickets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }).then(r => r.json());
+
+          if (!resp || !resp.ticket) {
+            throw new Error(resp?.message || 'Booking failed');
+          }
+
+          // Save booking and redirect to confirmation
+          sessionStorage.setItem('lastBooking', JSON.stringify(resp));
+          sessionStorage.removeItem('pendingBooking');
+          window.location.href = '/confirmation.html';
+        } catch (err) {
+          document.getElementById('paymentForm').style.display = 'block';
+          document.getElementById('paymentProcessing').style.display = 'none';
+          errorDiv.innerHTML = `<div class="error">${err.message || 'Payment processing failed. Please try again.'}</div>`;
+        }
+      }, 2000); // 2 second simulated processing time
+    });
+
+    window.addEventListener('DOMContentLoaded', loadBookingSummary);
+  </script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Booking Confirmation</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <a href="/" class="btn secondary">← Home</a>
+      <h2>Booking Confirmation</h2>
+      <div style="width:64px"></div>
+    </div>
+
+    <div id="confirmation" class="card">
+      <div class="success" id="badge" style="display:none; margin-bottom:12px;"><strong>Success</strong></div>
+      <div id="content"></div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const raw = sessionStorage.getItem('lastBooking');
+      if (!raw) {
+        document.getElementById('content').innerHTML = '<div class="error">No recent booking found.</div>';
+        return;
+      }
+
+      let data;
+      try { data = JSON.parse(raw); } catch (e) { document.getElementById('content').innerHTML = '<div class="error">Invalid booking data.</div>'; return; }
+
+      const { ticket, flight } = data;
+      document.getElementById('badge').style.display = 'block';
+
+      const html = `
+        <p><strong>Ticket ID:</strong> ${ticket.ticket_id}</p>
+        <p><strong>Passenger:</strong> ${ticket.passenger_name} ${ticket.passenger_surname}</p>
+        <p><strong>Email:</strong> ${ticket.passenger_email}</p>
+        <hr>
+        <h4>Flight Details</h4>
+        <p><strong>Route:</strong> ${flight.from_city_name} → ${flight.to_city_name}</p>
+        <p><strong>Departure:</strong> ${new Date(flight.departure_time).toLocaleString()}</p>
+        <p><strong>Arrival:</strong> ${new Date(flight.arrival_time).toLocaleString()}</p>
+        <p><strong>Price:</strong> ${flight.price} TRY</p>
+        <p><strong>Seat:</strong> ${ticket.seat_number || 'Unassigned'}</p>
+        <div style="margin-top:12px">
+          <button id="download" class="btn">Download E-Ticket</button>
+        </div>
+      `;
+
+      document.getElementById('content').innerHTML = html;
+
+      document.getElementById('download').addEventListener('click', () => {
+        const text = `E-Ticket\nTicket ID: ${ticket.ticket_id}\nPassenger: ${ticket.passenger_name} ${ticket.passenger_surname}\nEmail: ${ticket.passenger_email}\nRoute: ${flight.from_city_name} -> ${flight.to_city_name}\nDeparture: ${new Date(flight.departure_time).toLocaleString()}\nArrival: ${new Date(flight.arrival_time).toLocaleString()}\nSeat: ${ticket.seat_number || 'Unassigned'}`;
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `e-ticket-${ticket.ticket_id}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+
+      // clear stored booking so reload doesn't show it again
+      sessionStorage.removeItem('lastBooking');
+    });
+  </script>
+</body>
+</html>

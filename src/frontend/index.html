@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FlyTicket - Search Flights</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>FlyTicket</h1>
+      <small>Search and book flights</small>
+    </div>
+
+    <div class="card">
+      <form id="searchForm">
+        <div class="form-row">
+          <select id="from"></select>
+          <select id="to"></select>
+          <input type="date" id="date">
+          <button id="searchBtn" class="btn" type="button">Search Flights</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="results" class="flight-list"></div>
+
+    <p style="margin-top:12px"><small>Admin UI is separate. API base: <code>/api</code></small></p>
+  </div>
+
+  <script src="/frontend.js"></script>
+</body>
+</html>
